@@ -185,3 +185,4 @@ a.tag:hover { border-color: var(--green); }
   .tile { padding: 20px 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.face.back p { white-space: pre-line; }

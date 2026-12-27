@@ -248,7 +248,7 @@ function Tile({ c, terms, params }) {
         <${SaveButtons} c=${c} />
       </div>
       <p class="meta">${metaLine(c)}</p>
-      <p class="desc"><${Hl} text=${c.requirements} terms=${terms} /></p>
+      <p class="desc"><${Hl} text=${String(c.requirements || "").replace(/^OVERVIEW\s+/, "")} terms=${terms} /></p>
       <${Tags} tags=${c.tags} terms=${terms} max=${5} />
       <p class="where"><${Icon} name="pin" /> ${c.country || "Worldwide"}</p>
     </article>`;
