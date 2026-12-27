@@ -24,6 +24,7 @@ function useStore() {
   useEffect(() => {
     const fn = () => bump(n => n + 1);
     store.listeners.add(fn);
+    fn(); // catch up on changes that happened before this component subscribed
     return () => store.listeners.delete(fn);
   }, []);
   return store;
