@@ -201,7 +201,8 @@ function Home() {
   };
   return html`
     <main class="home">
-      <h1 class="logo"><span class="b">C</span><span class="r">l</span><span class="y">i</span><span class="g">e</span><span class="b">n</span><span class="r">t</span> <span class="y">F</span><span class="g">i</span><span class="b">n</span><span class="r">d</span><span class="y">e</span><span class="g">r</span></h1>
+      <p class="label">Freelance leads · ${s.clients.length} in the pile</p>
+      <h1>Find the next <em>client.</em></h1>
       <form class="big-search" onSubmit=${e => { e.preventDefault(); go(`/search?q=${encodeURIComponent(q.trim())}`); }}>
         <input value=${q} onInput=${e => setQ(e.target.value)} placeholder="Search title, skills, country…" aria-label="Search clients" autofocus />
         <div class="btns">
@@ -250,19 +251,21 @@ function Results({ params }) {
         </label>
       </aside>
       <section class="results">
-        <p class="muted">${results.length} of ${s.clients.length} clients${q ? ` for “${q}”` : ""}</p>
+        <div class="count-line"><strong>${results.length}</strong><span class="label">of ${s.clients.length} clients${q ? ` · “${q}”` : ""}</span></div>
         ${bannerFor(s)}
-        ${results.length === 0 && html`<${Empty}>No clients match. Try fewer words or clear the filters.<//>`}
-        ${results.map(c => html`
-          <a class="result" href=${`#/client/${c.id}`} key=${c.id}>
-            <div class="meta">
-              <span class="chip">${c.country || "Unknown country"}</span>
-              <span class=${"chip " + statusClass(c.status)}>${c.status}</span>
-              <span class="chip">${c.date || ""}</span>
-            </div>
-            <h3><${Hl} text=${c.title} terms=${terms} /></h3>
-            <p><${Hl} text=${(c.skills || "").slice(0, 200)} terms=${terms} /></p>
-          </a>`)}
+        ${results.length === 0 && html`<${Empty}>No clients match. Clear a filter or try fewer words.<//>`}
+        ${results.length > 0 && html`<div class="ledger-head label"><span>Posted</span><span>Country</span><span>Job</span><span>Status</span></div>`}
+        <ul class="ledger">
+          ${results.map(c => html`
+            <li key=${c.id}>
+              <a class="row" href=${`#/client/${c.id}`}>
+                <span class="date">${c.date || "—"}</span>
+                <span class="place">${c.country || "Unknown"}</span>
+                <span class="title"><${Hl} text=${c.title} terms=${terms} /><span class="skills"><${Hl} text=${(c.skills || "").slice(0, 200)} terms=${terms} /></span></span>
+                <span class=${"chip state " + statusClass(c.status)}>${c.status}</span>
+              </a>
+            </li>`)}
+        </ul>
       </section>
     </main>`;
 }
@@ -274,21 +277,25 @@ function ClientPage({ id }) {
   return html`
     <main class="page">
       <a class="back" href="#/search">← Back to results</a>
-      <div class="meta">
-        <span class="chip">${c.country || "Unknown country"}</span>
-        <span class=${"chip " + statusClass(c.status)}>${c.status}</span>
-        <span class="chip">${c.date || ""}</span>
-      </div>
-      <h1 class="client-title">${c.title}</h1>
-      <div class="actions">
-        <${StatusButtons} client=${c} />
-        <a class="btn" href=${c.source} target="_blank" rel="noopener">Open job</a>
-        <a class="btn" href=${`#/flash/${c.id}`}>Flash card</a>
-      </div>
-      <section class="block"><h2>Skills</h2><p>${c.skills || "—"}</p></section>
-      <section class="block"><h2>Requirements</h2><p>${c.requirements || "—"}</p></section>
-      <section class="block"><h2>Resources and build time</h2><p>${c.resources || "—"}</p></section>
-      <section class="block"><h2>Notes</h2><p>${c.notes || "—"}</p></section>
+      <article class="dossier">
+        <div class="head">
+          <span class="chip">${c.country || "Unknown country"}</span>
+          <span class=${"chip state " + statusClass(c.status)}>${c.status}</span>
+          <span class="chip">${c.date || "—"}</span>
+        </div>
+        <h1>${c.title}</h1>
+        <div class="actions">
+          <${StatusButtons} client=${c} />
+          <a class="btn quiet" href=${c.source} target="_blank" rel="noopener">Open job ↗</a>
+          <a class="btn quiet" href=${`#/flash/${c.id}`}>Flash card</a>
+        </div>
+        <dl>
+          <div class="field"><dt>Skills</dt><dd>${c.skills || "—"}</dd></div>
+          <div class="field"><dt>Requirements</dt><dd>${c.requirements || "—"}</dd></div>
+          <div class="field"><dt>Resources</dt><dd>${c.resources || "—"}</dd></div>
+          <div class="field"><dt>Notes</dt><dd>${c.notes || "—"}</dd></div>
+        </dl>
+      </article>
     </main>`;
 }
 
@@ -334,9 +341,9 @@ function FlashPage({ id, params }) {
 
   return html`
     <main class="flash-page">
-      <p class="muted counter">${idx + 1} / ${list.length}${status ? ` · ${status}` : ""}</p>
+      <div class="flash-top"><span class="counter">${idx + 1}<span class="of"> / ${list.length}</span></span><span class="label">${status || "All leads"}</span></div>
       <div class=${"flip" + (flipped ? " turned" : "")} onClick=${() => setFlipped(f => !f)} role="button" tabindex="0" aria-label="Flip card">
-        <div class="face front">
+        <div class="face front">${c.status !== "New" && html`<span class=${"stamp s-" + c.status}>${c.status}</span>`}
           <div class="meta">
             <span class="chip">${c.country || "Unknown country"}</span>
             <span class=${"chip " + statusClass(c.status)}>${c.status}</span>
