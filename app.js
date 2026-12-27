@@ -10,7 +10,7 @@ const CONFIG = {
 };
 const STATUSES = ["New", "Shortlisted", "Bidding", "Skipped"];
 const TYPES = ["Fixed price", "Hourly", "Not stated"];
-const QUICK = ["Python", "ESP32", "IoT", "YOLO", "MATLAB", "Dashboard", "PCB"];
+const QUICK = ["Agentic", "Python", "ESP32", "IoT", "YOLO", "MATLAB", "Dashboard", "PCB"];
 const PER_PAGE = 10;
 const DEMO = new URLSearchParams(location.search).has("demo");
 
@@ -50,7 +50,7 @@ function applyTheme(t) {
 /* ================= DATA ================= */
 // Budget and job type are read from the Notes text, build time from Resources.
 function budgetOf(c) {
-  const m = String(c.notes || "").match(/\$\s?[\d,.]+(?:\s*(?:-|–|to)\s*\$?[\d,.]+)?\s*(\/\s?h(?:ou)?r?\b|fixed)/i);
+  const m = String(c.notes || "").match(/(?:C\$|\$|€|£|₹)\s?[\d,.]+(?:\s*(?:-|–|to)\s*(?:\$|€|£|₹)?[\d,.]+)?\s*(\/\s?h(?:ou)?r?\b|fixed)/i);
   if (!m) return { type: "Not stated", amount: "" };
   const hourly = m[1].startsWith("/");
   const amount = m[0].slice(0, m[0].length - m[1].length).trim();
