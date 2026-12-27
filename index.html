@@ -84,6 +84,7 @@ mark { background: #fdd663; color: #202124; border-radius: 2px; }
 
 <div class="topbar">
   <span id="count"></span>
+  <button id="keyBtn" title="Enter or replace the sheet key">Change key</button>
   <button id="themeBtn" title="Toggle theme">Theme</button>
 </div>
 
@@ -189,11 +190,30 @@ function highlight(text, terms) {
   return out;
 }
 
+/* ================= KEY (asked once per browser, kept in localStorage) ================= */
+function getKey() {
+  if (CONFIG.API_KEY) return CONFIG.API_KEY;
+  try { return localStorage.getItem("cf_key") || ""; } catch (e) { return ""; }
+}
+function clearKey() {
+  try { localStorage.removeItem("cf_key"); } catch (e) {}
+  CONFIG.API_KEY = "";
+}
+function askKey() {
+  const k = window.prompt("Enter your Client Finder key (the API_KEY you set in Apps Script):");
+  if (k && k.trim()) {
+    CONFIG.API_KEY = k.trim();
+    try { localStorage.setItem("cf_key", CONFIG.API_KEY); } catch (e) {}
+  }
+  return getKey();
+}
+
 /* ================= LOAD ================= */
 async function loadClients() {
   if (CONFIG.SHEET_API_URL) {
+    if (!getKey()) askKey();
     try {
-      const url = `${CONFIG.SHEET_API_URL}?action=list&key=${encodeURIComponent(CONFIG.API_KEY)}`;
+      const url = `${CONFIG.SHEET_API_URL}?action=list&key=${encodeURIComponent(getKey())}`;
       const res = await fetch(url);
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || "Sheet error");
@@ -201,10 +221,17 @@ async function loadClients() {
       usingSheet = true;
       $("statusLine").textContent = `Live from Google Sheet · ${clients.length} clients`;
     } catch (err) {
-      clients = SAMPLE.slice();
       usingSheet = false;
-      showBanner(`Could not reach the sheet (${err.message}). Showing the offline sample.`);
-      $("statusLine").textContent = `Offline sample · ${clients.length} clients`;
+      if (/key/i.test(err.message)) {
+        clearKey();
+        clients = [];
+        showBanner("The key was rejected or missing. Click \"Change key\" and enter the API_KEY from Apps Script.");
+        $("statusLine").textContent = "Not connected to the sheet";
+      } else {
+        clients = SAMPLE.slice();
+        showBanner(`Could not reach the sheet (${err.message}). Showing the offline sample.`);
+        $("statusLine").textContent = `Offline sample · ${clients.length} clients`;
+      }
     }
   } else {
     clients = SAMPLE.slice();
@@ -329,7 +356,7 @@ async function setStatus(newStatus) {
   renderCard();
   if (!usingSheet) { showBanner("Saved for this session only. Connect the sheet to keep changes."); return; }
   try {
-    const url = `${CONFIG.SHEET_API_URL}?action=update&key=${encodeURIComponent(CONFIG.API_KEY)}` +
+    const url = `${CONFIG.SHEET_API_URL}?action=update&key=${encodeURIComponent(getKey())}` +
       `&title=${encodeURIComponent(c.title)}&status=${encodeURIComponent(newStatus)}`;
     const res = await fetch(url);
     const data = await res.json();
@@ -390,6 +417,8 @@ $("themeBtn").addEventListener("click", () => {
   const dark = root.getAttribute("data-theme") === "dark" || (!root.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
   root.setAttribute("data-theme", dark ? "light" : "dark");
 });
+
+$("keyBtn").addEventListener("click", () => { clearKey(); askKey(); loadClients(); });
 
 loadClients();
 </script>
