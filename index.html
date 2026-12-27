@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Finder</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #202124; --muted: #5f6368; --line: #dfe1e5;
+  --accent: #1a73e8; --card: #ffffff; --chip: #f1f3f4; --shadow: 0 1px 6px rgba(32,33,36,.28);
+  --ok: #188038; --warn: #b06000; --bad: #c5221f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #202124; --fg: #e8eaed; --muted: #9aa0a6; --line: #3c4043;
+    --accent: #8ab4f8; --card: #292a2d; --chip: #3c4043; --shadow: 0 1px 6px rgba(0,0,0,.6);
+    --ok: #81c995; --warn: #fdd663; --bad: #f28b82;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #202124; --fg: #e8eaed; --muted: #9aa0a6; --line: #3c4043;
+  --accent: #8ab4f8; --card: #292a2d; --chip: #3c4043; --shadow: 0 1px 6px rgba(0,0,0,.6);
+  --ok: #81c995; --warn: #fdd663; --bad: #f28b82;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: Arial, Helvetica, sans-serif; min-height: 100vh; }
+button, select, input { font: inherit; }
+.topbar { display: flex; justify-content: flex-end; gap: 12px; padding: 12px 16px; font-size: 14px; color: var(--muted); }
+.topbar button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px; }
+
+.hero { display: flex; flex-direction: column; align-items: center; padding: 6vh 16px 16px; }
+.logo { font-size: clamp(40px, 9vw, 64px); font-weight: 600; letter-spacing: -1px; user-select: none; }
+.logo .b { color: #4285f4; } .logo .r { color: #ea4335; } .logo .y { color: #fbbc05; } .logo .g { color: #34a853; }
+.tagline { color: var(--muted); margin: 4px 0 22px; font-size: 14px; }
+
+form.search { width: 100%; max-width: 584px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.searchbox { width: 100%; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px;
+  border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); background: var(--card); }
+.searchbox:focus-within { box-shadow: 0 1px 6px rgba(32,33,36,.4); border-color: transparent; }
+.searchbox input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--fg); font-size: 16px; min-width: 0; }
+.buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.btn { background: var(--chip); color: var(--fg); border: 1px solid transparent; border-radius: 4px; padding: 10px 16px; cursor: pointer; font-size: 14px; }
+.btn:hover { border-color: var(--line); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.ghost { background: transparent; border-color: var(--line); }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.filters { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.filters select { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+
+.status-line { text-align: center; color: var(--muted); font-size: 13px; margin: 16px 0 0; min-height: 18px; }
+.banner { max-width: 760px; margin: 14px auto 0; padding: 10px 14px; border-radius: 8px; background: var(--chip); font-size: 13px; color: var(--warn); }
+
+.results { max-width: 760px; margin: 18px auto 48px; padding: 0 16px; display: grid; gap: 14px; }
+.result { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; }
+.result:hover { box-shadow: var(--shadow); }
+.result h3 { margin: 0 0 6px; font-size: 17px; color: var(--accent); font-weight: 500; }
+.result p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.chip { background: var(--chip); border-radius: 12px; padding: 3px 9px; color: var(--muted); }
+.st-New { color: var(--accent); } .st-Shortlisted { color: var(--ok); } .st-Bidding { color: var(--warn); } .st-Skipped { color: var(--bad); }
+mark { background: #fdd663; color: #202124; border-radius: 2px; }
+
+/* flashcard */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+.overlay.open { display: flex; }
+.flip-wrap { width: min(560px, 100%); perspective: 1200px; }
+.flip { position: relative; width: 100%; min-height: 380px; transition: transform .6s; transform-style: preserve-3d; cursor: pointer; }
+.flip.turned { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--card); border-radius: 16px; box-shadow: var(--shadow);
+  padding: 24px; overflow: auto; border: 1px solid var(--line); }
+.face.back { transform: rotateY(180deg); }
+.face h2 { margin: 0 0 10px; font-size: 22px; font-weight: 500; }
+.face h4 { margin: 14px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.face p { margin: 0; line-height: 1.5; font-size: 15px; }
+.hint { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.card-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+.counter { color: #fff; text-align: center; font-size: 13px; margin-bottom: 10px; }
+.reduce-motion .flip { transition: none; }
+@media (prefers-reduced-motion: reduce) { .flip { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span id="count"></span>
+  <button id="themeBtn" title="Toggle theme">Theme</button>
+</div>
+
+<main class="hero">
+  <div class="logo" aria-label="Client Finder"><span class="b">C</span><span class="r">l</span><span class="y">i</span><span class="g">e</span><span class="b">n</span><span class="r">t</span> <span class="y">F</span><span class="g">i</span><span class="b">n</span><span class="r">d</span><span class="y">e</span><span class="g">r</span></div>
+  <div class="tagline">Search your freelance client pile, or pull a random one.</div>
+
+  <form class="search" id="searchForm" role="search">
+    <label class="searchbox">
+      <span aria-hidden="true">🔍</span>
+      <input id="q" type="search" placeholder="Search title, skills, requirements, country…" autocomplete="off" aria-label="Search clients">
+    </label>
+    <div class="buttons">
+      <button class="btn" type="submit">Search</button>
+      <button class="btn primary" type="button" id="randomBtn">Random client</button>
+    </div>
+    <div class="filters">
+      <label>Status
+        <select id="fStatus"><option value="">All</option></select>
+      </label>
+      <label>Country
+        <select id="fCountry"><option value="">All</option></select>
+      </label>
+      <label>Sort
+        <select id="fSort">
+          <option value="newest">Newest first</option>
+          <option value="title">Title A–Z</option>
+          <option value="status">Status</option>
+        </select>
+      </label>
+    </div>
+  </form>
+
+  <div class="status-line" id="statusLine">Loading clients…</div>
+  <div id="bannerSlot"></div>
+</main>
+
+<section class="results" id="results" aria-live="polite"></section>
+
+<!-- Flash card -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="Client flash card">
+  <div>
+    <div class="counter" id="cardCounter"></div>
+    <div class="flip-wrap">
+      <div class="flip" id="flip" tabindex="0" aria-label="Flip card">
+        <div class="face front" id="front"></div>
+        <div class="face back" id="back"></div>
+      </div>
+    </div>
+    <div class="card-actions">
+      <button class="btn" id="prevBtn">← Previous</button>
+      <button class="btn" id="flipBtn">Flip (space)</button>
+      <button class="btn primary" id="nextBtn">Next random (R)</button>
+      <button class="btn" id="shortBtn">Shortlist (S)</button>
+      <button class="btn" id="skipBtn">Skip (X)</button>
+      <button class="btn ghost" id="openBtn">Open job</button>
+      <button class="btn ghost" id="closeBtn">Close (Esc)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+// Paste the Apps Script web app URL and your key here (see client-finder-apps-script.gs).
+// Leave blank to run on the offline sample below.
+const CONFIG = {
+  SHEET_API_URL: "https://script.google.com/macros/s/AKfycbxpdI8a6Wi0URq2EllRkAeBx_D6kpjEwhR-F2ULL_imnA5z5N3pP23kKjm1cIy728b9/exec",   // e.g. "https://script.google.com/macros/s/XXXX/exec"
+  API_KEY: ""          // the same key you set in Apps Script script properties
+};
+
+/* ================= OFFLINE SAMPLE (same rows as the "Mock project pile" sheet) ================= */
+const SAMPLE = [
+  { date: "13 Dec 2026", source: "https://www.upwork.com/freelance-jobs/apply/ESP32-CrowPanel-Programming-State-Machine-HMI-and-basic-Motion-Control", title: "ESP32 CrowPanel touchscreen HMI + state machine for a servo/stepper axis", country: "United States", requirements: "Touchscreen HMI on an ESP32 5-inch display that drives a step/dir/enable servo. Numpad entry, current vs target position readout. 3-state machine with limits and confirm popups. Hidden admin screen. Deliver commented code, install notes, test call.", skills: "ESP32, LVGL/touch UI, state machines, stepper control (AccelStepper), Arduino IDE/PlatformIO", resources: "Free: Arduino IDE or PlatformIO, LVGL, SquareLine Studio free tier, AccelStepper. Hardware: CrowPanel 5.0 ESP32, NEMA17 + driver, 12V supply. ~15-20 h build.", status: "New", notes: "Posted 2 days before scan; client budget $600 fixed. Great screen-recordable demo (motor + UI)." },
+  { date: "13 Dec 2026", source: "https://www.upwork.com/freelance-jobs/apply/Python-Web-Scraper-Needed-Extract-500-Product-Listings-CSV-Quick-Job", title: "Python scraper: ~500 product listings from one category to CSV", country: "Australia", requirements: "Scrape one public product category (about 500 items) into a clean, de-duplicated CSV/Excel. Handle pagination and JavaScript-loaded pages, polite request rate, no logins or CAPTCHA bypass. Deliver reusable script + README.", skills: "Python, Playwright or Scrapy/BeautifulSoup, pandas", resources: "Free: Python, Playwright, BeautifulSoup, pandas. Practice on books.toscrape.com. No parts. ~4-6 h.", status: "New", notes: "Posted 4 days before scan; $15/h, ~3 h scope. Quickest portfolio piece." },
+  { date: "13 Dec 2026", source: "https://www.upwork.com/jobs/~022069066582184691010", title: "Full-stack IoT dashboard for cellular sensor nodes", country: "South Africa", requirements: "Minimal web dashboard that receives data payloads from remote hardware nodes, stores them, and shows them on a responsive frontend (map + charts). Must be easy to use and maintain.", skills: "JavaScript, React, D3.js, Node.js, REST/MQTT, database", resources: "Free: Node.js/Express, React, D3 or Leaflet, SQLite/Postgres, Mosquitto MQTT. ~15-20 h.", status: "New", notes: "Posted about a week before scan; $500 fixed. Pairs well with an ESP32 sensor demo." },
+  { date: "13 Dec 2026", source: "https://www.upwork.com/freelance-jobs/apply/Computer-vision-custom-yolo-object-detection-and-web-app-integration", title: "YOLOv8 PPE detection with FastAPI backend and web UI", country: "United Arab Emirates (Dubai)", requirements: "Fine-tune YOLOv8 on a safety-gear dataset, report mAP/precision/recall, serve through a FastAPI /predict endpoint, and build a web page for image, video and webcam detection with drawn boxes.", skills: "Python, Ultralytics YOLOv8, PyTorch, OpenCV, FastAPI, HTML/JS canvas", resources: "Free: Ultralytics, PyTorch, public PPE dataset (Roboflow Universe/Kaggle), FastAPI, ONNX. ~12-18 h.", status: "New", notes: "Gulf client but older. For the demo use public dataset images/videos only, no webcam footage of people." },
+  { date: "13 Dec 2026", source: "https://www.upwork.com/freelance-jobs/apply/Web-and-mobile-app-for-IoT-system", title: "Smart water meter platform (LoRaWAN + MQTT) with web console", country: "Saudi Arabia", requirements: "Multi-tenant cloud platform for building water meters. Readings via ChirpStack v4 + MQTT, valve commands, alerts, web console and mobile apps in Arabic (RTL) and English, edge agent that buffers 7 days offline. Mock: 20-50 simulated meters, dashboard with Arabic/English toggle, leak alert.", skills: "Python, FastAPI, MQTT (EMQX/Mosquitto), PostgreSQL/TimescaleDB, React + TypeScript, Docker, i18n/RTL", resources: "Free: Docker, Mosquitto or EMQX, TimescaleDB, FastAPI, React. Optional ESP32 (~$6). Mock ~20-25 h.", status: "New", notes: "Real job is a large multi-package build, so do only a scaled-down mock. Arabic RTL is a strong Gulf selling point." },
+  { date: "13 Dec 2026", source: "https://www.upwork.com/freelance-jobs/apply/Computer-Vision-Engineer", title: "Real-time object detection + tracking, optimized for edge", country: "United Arab Emirates (Dubai)", requirements: "Real-time YOLO/SSD detection on video streams, efficient inference, edge (Jetson/Raspberry Pi) and cloud deployment. Mock: YOLOv8n + ByteTrack counting in a public video, ONNX, INT8 quantization, FPS/accuracy table.", skills: "Python, OpenCV, PyTorch, Ultralytics YOLO, ByteTrack/DeepSORT, ONNX Runtime, quantization", resources: "Free: Ultralytics, ONNX Runtime, OpenVINO, public videos (no people footage). ~12-15 h.", status: "New", notes: "Second Dubai CV post; builds on the PPE detection row." },
+  { date: "13 Dec 2026", source: "https://www.upwork.com/freelance-jobs/apply/Senior-MATLAB-Developer-Needed-Custom-Data-Pre-Processing-Statistical-Analysis-GUI", title: "MATLAB App Designer GUI for time-series preprocessing + statistics", country: "Pakistan", requirements: "GUI that loads multi-subject .mat time-series data, plots raw vs processed signals, detects events, smooths, aligns and normalizes trials, compares conditions with hypothesis tests and effect sizes. Deliver .mlapp/.m code and a PDF write-up.", skills: "MATLAB, App Designer, Signal Processing Toolbox, Statistics and ML Toolbox", resources: "Free MATLAB Online plan covers it. Use a public motion or EMG dataset. ~15-20 h.", status: "New", notes: "Doubles as a channel video for ABR Tech Lab." }
+];
+
+/* ================= STATE ================= */
+let clients = [];
+let filtered = [];
+let current = -1;          // index into filtered
+let history = [];           // previous random picks
+let flipped = false;
+let usingSheet = false;
+
+const $ = (id) => document.getElementById(id);
+
+/* ================= SAFE HTML ================= */
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function highlight(text, terms) {
+  let out = esc(text);
+  terms.forEach(t => {
+    if (!t) return;
+    const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    out = out.replace(re, m => `<mark>${m}</mark>`);
+  });
+  return out;
+}
+
+/* ================= LOAD ================= */
+async function loadClients() {
+  if (CONFIG.SHEET_API_URL) {
+    try {
+      const url = `${CONFIG.SHEET_API_URL}?action=list&key=${encodeURIComponent(CONFIG.API_KEY)}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Sheet error");
+      clients = data.rows;
+      usingSheet = true;
+      $("statusLine").textContent = `Live from Google Sheet · ${clients.length} clients`;
+    } catch (err) {
+      clients = SAMPLE.slice();
+      usingSheet = false;
+      showBanner(`Could not reach the sheet (${err.message}). Showing the offline sample.`);
+      $("statusLine").textContent = `Offline sample · ${clients.length} clients`;
+    }
+  } else {
+    clients = SAMPLE.slice();
+    usingSheet = false;
+    showBanner("Offline sample. Paste your Apps Script URL and key into CONFIG in this file to use the live sheet.");
+    $("statusLine").textContent = `Offline sample · ${clients.length} clients`;
+  }
+  clients.forEach((c, i) => c._id = i);
+  buildFilters();
+  $("count").textContent = `${clients.length} clients`;
+  applySearch();
+}
+
+function showBanner(msg) {
+  $("bannerSlot").innerHTML = `<div class="banner">${esc(msg)}</div>`;
+}
+
+function buildFilters() {
+  const statuses = [...new Set(clients.map(c => c.status).filter(Boolean))].sort();
+  const countries = [...new Set(clients.map(c => c.country).filter(Boolean))].sort();
+  $("fStatus").innerHTML = `<option value="">All</option>` + statuses.map(s => `<option>${esc(s)}</option>`).join("");
+  $("fCountry").innerHTML = `<option value="">All</option>` + countries.map(s => `<option>${esc(s)}</option>`).join("");
+}
+
+/* ================= SEARCH + FILTER + SORT ================= */
+function matchesAll(c, terms) {
+  const hay = [c.title, c.country, c.requirements, c.skills, c.resources, c.notes, c.status, c.source].join(" ").toLowerCase();
+  return terms.every(t => hay.includes(t));
+}
+
+function applySearch() {
+  const raw = $("q").value.trim().toLowerCase();
+  const terms = raw.split(/\s+/).filter(Boolean);
+  const st = $("fStatus").value, co = $("fCountry").value, sort = $("fSort").value;
+
+  filtered = clients.filter(c =>
+    (!st || c.status === st) &&
+    (!co || c.country === co) &&
+    (terms.length === 0 || matchesAll(c, terms))
+  );
+
+  if (sort === "title") filtered.sort((a, b) => a.title.localeCompare(b.title));
+  if (sort === "status") filtered.sort((a, b) => (a.status || "").localeCompare(b.status || ""));
+
+  renderResults(terms);
+  $("statusLine").textContent = `${filtered.length} of ${clients.length} clients` + (usingSheet ? " · live from Google Sheet" : " · offline sample");
+}
+
+function renderResults(terms) {
+  const box = $("results");
+  if (!filtered.length) { box.innerHTML = `<p class="status-line">No clients match. Try fewer words or clear the filters.</p>`; return; }
+  box.innerHTML = filtered.map((c, i) => `
+    <article class="result" data-i="${i}" tabindex="0">
+      <div class="meta">
+        <span class="chip">${esc(c.country || "Unknown country")}</span>
+        <span class="chip st-${esc(c.status)}">${esc(c.status || "New")}</span>
+        <span class="chip">${esc(c.date || "")}</span>
+      </div>
+      <h3>${highlight(c.title, terms)}</h3>
+      <p>${highlight((c.skills || "").slice(0, 180), terms)}</p>
+    </article>`).join("");
+}
+
+/* ================= FLASH CARD ================= */
+function openCard(i) {
+  if (!filtered.length) return;
+  current = ((i % filtered.length) + filtered.length) % filtered.length;
+  flipped = false;
+  $("flip").classList.remove("turned");
+  renderCard();
+  $("overlay").classList.add("open");
+  $("flip").focus();
+}
+
+function renderCard() {
+  const c = filtered[current];
+  $("cardCounter").textContent = `${current + 1} / ${filtered.length}`;
+  $("front").innerHTML = `
+    <div class="meta">
+      <span class="chip">${esc(c.country || "Unknown country")}</span>
+      <span class="chip st-${esc(c.status)}">${esc(c.status || "New")}</span>
+    </div>
+    <h2>${esc(c.title)}</h2>
+    <h4>Skills</h4><p>${esc(c.skills)}</p>
+    <h4>Posted</h4><p>${esc(c.date)}</p>
+    <div class="hint">Click or press Space to flip</div>`;
+  $("back").innerHTML = `
+    <h2>Details</h2>
+    <h4>Requirements</h4><p>${esc(c.requirements)}</p>
+    <h4>Resources and build time</h4><p>${esc(c.resources)}</p>
+    <h4>Notes</h4><p>${esc(c.notes)}</p>
+    <div class="hint">Click or press Space to flip back</div>`;
+}
+
+function flip() {
+  flipped = !flipped;
+  $("flip").classList.toggle("turned", flipped);
+}
+
+function nextRandom() {
+  if (!filtered.length) return;
+  history.push(current);
+  let pick;
+  if (filtered.length === 1) pick = 0;
+  else do { pick = Math.floor(Math.random() * filtered.length); } while (pick === current);
+  openCard(pick);
+}
+
+function prevCard() {
+  if (history.length) openCard(history.pop());
+  else openCard(current - 1);
+}
+
+function closeCard() { $("overlay").classList.remove("open"); }
+
+/* ================= STATUS UPDATE (writes to the sheet) ================= */
+async function setStatus(newStatus) {
+  if (current < 0) return;
+  const c = filtered[current];
+  const old = c.status;
+  c.status = newStatus;
+  renderCard();
+  if (!usingSheet) { showBanner("Saved for this session only. Connect the sheet to keep changes."); return; }
+  try {
+    const url = `${CONFIG.SHEET_API_URL}?action=update&key=${encodeURIComponent(CONFIG.API_KEY)}` +
+      `&title=${encodeURIComponent(c.title)}&status=${encodeURIComponent(newStatus)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Update failed");
+  } catch (err) {
+    c.status = old;
+    renderCard();
+    showBanner(`Could not save status: ${err.message}`);
+  }
+}
+
+/* ================= EVENTS ================= */
+$("searchForm").addEventListener("submit", e => { e.preventDefault(); applySearch(); });
+$("q").addEventListener("input", applySearch);
+["fStatus", "fCountry", "fSort"].forEach(id => $(id).addEventListener("change", applySearch));
+
+$("randomBtn").addEventListener("click", () => {
+  const pool = filtered.length ? filtered : clients;
+  filtered = pool;
+  history = [];
+  nextRandom();
+});
+
+$("results").addEventListener("click", e => {
+  const el = e.target.closest(".result");
+  if (el) openCard(Number(el.dataset.i));
+});
+$("results").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.classList.contains("result")) openCard(Number(e.target.dataset.i));
+});
+
+$("flip").addEventListener("click", flip);
+$("flipBtn").addEventListener("click", flip);
+$("nextBtn").addEventListener("click", nextRandom);
+$("prevBtn").addEventListener("click", prevCard);
+$("shortBtn").addEventListener("click", () => setStatus("Shortlisted"));
+$("skipBtn").addEventListener("click", () => setStatus("Skipped"));
+$("openBtn").addEventListener("click", () => { const s = filtered[current]?.source; if (s) window.open(s, "_blank", "noopener"); });
+$("closeBtn").addEventListener("click", closeCard);
+$("overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeCard(); });
+
+document.addEventListener("keydown", e => {
+  const typing = e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA";
+  if ($("overlay").classList.contains("open")) {
+    if (e.key === "Escape") closeCard();
+    else if (e.key === " ") { e.preventDefault(); flip(); }
+    else if (e.key === "ArrowRight" || e.key.toLowerCase() === "r") nextRandom();
+    else if (e.key === "ArrowLeft") prevCard();
+    else if (e.key.toLowerCase() === "s") setStatus("Shortlisted");
+    else if (e.key.toLowerCase() === "x") setStatus("Skipped");
+    return;
+  }
+  if (!typing && e.key === "/") { e.preventDefault(); $("q").focus(); }
+});
+
+$("themeBtn").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.getAttribute("data-theme") === "dark" || (!root.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+  root.setAttribute("data-theme", dark ? "light" : "dark");
+});
+
+loadClients();
+</script>
+</body>
+</html>
